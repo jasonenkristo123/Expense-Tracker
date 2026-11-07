@@ -54,6 +54,33 @@ func args(numbers ...int) int {
 	return total
 }
 
+var ErrCheckout = errors.New("Insufficient Stock")
+
+func checkout(price int, quantity int, stock int) (int, error) {
+	if price < 0 {
+		return 0, errors.New(
+			"price cannot be negative",
+		)
+	}
+
+	if quantity <=0 {
+		return 0, errors.New(
+			"Quantity should not be below 1",
+		)
+	}
+
+	if quantity > stock {
+		return 0, fmt.Errorf(
+			"Checkout failed: %w",
+			ErrCheckout,
+		)
+	}
+
+	total := quantity * price
+
+	return total, nil
+}
+
 func main() {
 	// fmt.Print("aow\n")
 
@@ -86,14 +113,28 @@ func main() {
 
 	// fmt.Println(users)
 
-	next := counter()
+	// next := counter()
 
-	fmt.Println(next())
-	fmt.Println(next())
-	fmt.Println(next())
+	// fmt.Println(next())
+	// fmt.Println(next())
+	// fmt.Println(next())
 
-	fmt.Println(args(1, 2, 3, 4, 5))
+	// fmt.Println(args(1, 2, 3, 4, 5))
 
-	
+	defer fmt.Println("Checkout berhasil!")
+
+	items, err := checkout(-1, 5, 9)
+
+	if err != nil {
+		if errors.Is(err, ErrCheckout) {
+			fmt.Println("not enough stock")
+			return
+		}
+
+		fmt.Println("err: ", err)
+	}
+
+	fmt.Println("total", items)
+
 
 }
