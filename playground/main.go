@@ -4,11 +4,36 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
 )
 
 type Human struct {
 	name string
 	age int
+}
+
+type Sender interface {
+	send(message string) string
+}
+
+type Email struct {
+	email string
+}
+
+type Sms struct {
+	nomor string
+}
+
+func (e Email) send(message string) string {
+	return fmt.Sprintf("Email: %s : %s\n", e.email, message)
+}
+
+func (s Sms) send(message string) string {
+	return fmt.Sprintf("%s : %s\n", s.nomor, message)
+}
+
+func sendMessage(sender Sender, message string) {
+	fmt.Println(sender.send(message))
 }
 
 type Rectangle struct {
@@ -48,6 +73,16 @@ func Max[T int | float64](a, b T) T {
 }
 
 func main() {
+	email := Email{
+		email: "Jasutoji@gmail.com",
+	}
+
+	sms := Sms{
+		nomor: "12345678",
+	}
+
+	sendMessage(email, "Halo email")
+	sendMessage(sms, "halo sms")
 
 	mejaSaji := make(chan string);
 
