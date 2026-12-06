@@ -12,7 +12,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d app_db"]
+      test: ["CMD-SHELL", "pg_isready -U admin -d expense_db"]
       interval: 5s
       timeout: 5s
       retries: 5
