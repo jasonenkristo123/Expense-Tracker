@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"gofund/internal/domain"
-	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -50,7 +49,7 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 	var wallet domain.Wallet
 
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO wallets (user.id)
+		INSERT INTO wallets (user_id)
 		VALUES ($1)
 		RETURNING id, user_id, balance, created_at, updated_at
 	`, user.ID).Scan(
@@ -69,7 +68,7 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 
 }
 
-func (r *PostgresRepo) GetUserById(ctx context.Context, userID string) (domain.User, error) {
+func (r *PostgresRepo) GetUserByID(ctx context.Context, userID string) (domain.User, error) {
 	var user domain.User
 
 	err := r.db.QueryRowContext(ctx, `
@@ -87,9 +86,27 @@ func (r *PostgresRepo) GetUserById(ctx context.Context, userID string) (domain.U
 	return user, err
 }
 
+func (r *PostgresRepo) GetUserByUsername(ctx context.Context, username string) (domain.User, error) {
+	var user domain.User
+
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, username, password, created_at, updated_at
+		FROM users 
+		WHERE username = $1
+	`, username).Scan(
+		&user.ID, &user.Username, &user.Password, user.CreatedAt, &user.UpdatedAt,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.User{}, domain.ErrNotFound
+	}
+
+	return user, err
+}
+
 func (r *PostgresRepo) SaveRefreshToken(ctx context.Context, userID, tokenHash string, expiresAt time.Time) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO refresh_tokens (user_id, token_hash, expires_at, revoked, created_at) 
+		INSERT INTO refresh_tokens (user_id, token_hash, expires_at) 
 		VALUES ($1, $2, $3)
 	`, userID, tokenHash, expiresAt)
 
@@ -112,4 +129,67 @@ func (r *PostgresRepo) GetRefreshTokenByHash(ctx context.Context, tokenHash stri
 	return rt, err
 }
 
-func (r *PostgresRepo) 
+func (r *PostgresRepo) RevokeRefreshToken(ctx context.Context, tokenHash string) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE refresh_tokens
+		SET revoked = TRUE
+		WHERE token_hash = $1 AND revoked = FALSE
+	`, tokenHash)
+
+	if err != nil {
+		return err
+	}
+
+	rows, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if rows == 0 {
+		return domain.ErrInvalidToken
+	}
+
+	return nil
+}
+
+func (r *PostgresRepo) RotateRefreshToken(ctx context.Context, oldTokenHash, userID, newTokenHash string, newExpiresAt time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+
+	if err != nil {
+		return err
+	}
+
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx, `
+		UPDATE refresh_tokens
+		SET revoked = TRUE
+		WHERE token_hash = $1 AND revoked = FALSE
+	`, oldTokenHash)
+
+	if err != nil {
+		return err
+	}
+
+	rows, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if rows == 0 {
+		return domain.ErrInvalidToken
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+		VALUES ($1, $2, $3)
+	`, userID, newTokenHash, newExpiresAt)
+
+	if err != nil {
+		return err
+	}
+
+	return tx.Commit()
+}
