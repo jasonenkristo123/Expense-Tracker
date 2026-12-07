@@ -3,11 +3,12 @@ package domain
 import (
 	"errors"
 	"time"
+
+	"github.com/shopspring/decimal"
 )
 
-
 var (
-	ErrUserAlreadyExists = errors.New("username already exists")
+	ErrUserAlreadyExists  = errors.New("username already exists")
 	ErrInvalidCredentials = errors.New("invalid username or password")
 	ErrInvalidToken       = errors.New("invalid or expired token")
 	ErrNotFound           = errors.New("resource not found")
@@ -22,11 +23,11 @@ type User struct {
 }
 
 type Wallet struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"user_id"`
-	Balance   float64   `json:"balance"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        string          `json:"id"`
+	UserID    string          `json:"user_id"`
+	Balance   decimal.Decimal `json:"balance"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
 
 type TransactionType string
@@ -40,7 +41,7 @@ type Transaction struct {
 	ID        string          `json:"id"`
 	WalletID  string          `json:"wallet_id"`
 	Type      TransactionType `json:"type"`
-	Amount    float64         `json:"amount"`
+	Amount    decimal.Decimal `json:"amount"`
 	Category  string          `json:"category"`
 	Note      string          `json:"note,omitempty"`
 	CreatedAt time.Time       `json:"created_at"`
