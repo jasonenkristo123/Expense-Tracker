@@ -94,7 +94,7 @@ func (r *PostgresRepo) GetUserByUsername(ctx context.Context, username string) (
 		FROM users 
 		WHERE username = $1
 	`, username).Scan(
-		&user.ID, &user.Username, &user.Password, user.CreatedAt, &user.UpdatedAt,
+		&user.ID, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {

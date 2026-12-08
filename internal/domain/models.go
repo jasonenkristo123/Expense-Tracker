@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/shopspring/decimal"
 )
@@ -12,10 +13,11 @@ var (
 	ErrInvalidCredentials = errors.New("invalid username or password")
 	ErrInvalidToken       = errors.New("invalid or expired token")
 	ErrNotFound           = errors.New("resource not found")
+	ErrInvalidInput       = errors.New("invalid input")
 )
 
 type User struct {
-	ID        string    `json:"id"`
+	ID        uuid.UUID    `json:"id"`
 	Username  string    `json:"username"`
 	Password  string    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
@@ -23,8 +25,8 @@ type User struct {
 }
 
 type Wallet struct {
-	ID        string          `json:"id"`
-	UserID    string          `json:"user_id"`
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
 	Balance   decimal.Decimal `json:"balance"`
 	CreatedAt time.Time       `json:"created_at"`
 	UpdatedAt time.Time       `json:"updated_at"`
@@ -38,8 +40,8 @@ const (
 )
 
 type Transaction struct {
-	ID        string          `json:"id"`
-	WalletID  string          `json:"wallet_id"`
+	ID        uuid.UUID          `json:"id"`
+	WalletID  uuid.UUID          `json:"wallet_id"`
 	Type      TransactionType `json:"type"`
 	Amount    decimal.Decimal `json:"amount"`
 	Category  string          `json:"category"`
@@ -49,8 +51,8 @@ type Transaction struct {
 }
 
 type RefreshToken struct {
-	ID        string
-	UserID    string
+	ID        uuid.UUID
+	UserID    uuid.UUID
 	TokenHash string
 	ExpiresAt time.Time
 	Revoked   bool
