@@ -3,17 +3,20 @@ package handler
 import (
 	"database/sql"
 	"encoding/json"
+	"gofund/internal/service"
 	"net/http"
 )
 
 
 type Handler struct {
 	db *sql.DB
+	auth *service.AuthService
 }
 
-func NewHandler(db *sql.DB) *Handler {
+func NewHandler(db *sql.DB, auth *service.AuthService) *Handler {
 	return &Handler{
 		db: db,
+		auth: auth,
 	}
 }
 

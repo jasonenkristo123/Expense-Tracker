@@ -12,8 +12,8 @@ var (
 	ErrUserAlreadyExists  = errors.New("username already exists")
 	ErrInvalidCredentials = errors.New("invalid username or password")
 	ErrInvalidToken       = errors.New("invalid or expired token")
-	ErrNotFound           = errors.New("resource not found")
-	ErrInvalidInput       = errors.New("invalid input")
+	ErrNotFound       = errors.New("resource not found")
+	ErrInvalidInput       = errors.New("invalid	 input")
 )
 
 type User struct {

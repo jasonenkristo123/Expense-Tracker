@@ -210,7 +210,7 @@ func (s *AuthService) GetProfile(ctx context.Context, userID uuid.UUID) (domain.
 	return s.repo.GetUserByID(ctx, userID)
 }
 
-func (s *AuthService) VerifyAccessToken(tokenString string) (string, error) {
+func (s *AuthService) VerifyAccessToken(tokenString string) (uuid.UUID, error) {
 	var claims jwt.RegisteredClaims
 	token, err := jwt.ParseWithClaims(tokenString, &claims, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -219,9 +219,15 @@ func (s *AuthService) VerifyAccessToken(tokenString string) (string, error) {
 		return s.jwtSecret, nil
 	})
 	if err != nil || !token.Valid || claims.Subject == "" {
-		return "", domain.ErrInvalidToken
+		return uuid.UUID{}, domain.ErrInvalidToken
 	}
-	return claims.Subject, nil
+
+	userID, err := uuid.Parse(claims.Subject)
+
+	if err != nil {
+		return uuid.UUID{}, domain.ErrInvalidToken
+	}
+	return userID, nil
 }
 
 

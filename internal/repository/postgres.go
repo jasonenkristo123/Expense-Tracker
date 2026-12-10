@@ -6,6 +6,7 @@ import (
 	"errors"
 	"gofund/internal/domain"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -30,12 +31,14 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 	defer tx.Rollback()
 
 	var user domain.User
+	var userIDStr string
+
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO users (username, password)
 		VALUES ($1, $2)
 		RETURNING id, username, password, created_at, updated_at
 	`, username, passwordHash).Scan(
-		&user.ID, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
+		&userIDStr, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
 	)
 
 	if err != nil {
@@ -46,6 +49,11 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 		return domain.User{}, domain.Wallet{}, err
 	}
 
+	if user.ID, err = uuid.Parse(userIDStr); err != nil {
+		return domain.User{}, domain.Wallet{}, err
+	}
+
+	var walletIDStr, walletUserIDStr string
 	var wallet domain.Wallet
 
 	err = tx.QueryRowContext(ctx, `
@@ -53,12 +61,18 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 		VALUES ($1)
 		RETURNING id, user_id, balance, created_at, updated_at
 	`, user.ID).Scan(
-		&wallet.ID, &wallet.UserID, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt,
+		&walletIDStr, &walletUserIDStr, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt,
 	)
 
 	if err != nil {
 		return domain.User{}, domain.Wallet{}, err
 	}
+
+	if wallet.ID, err = uuid.Parse(walletIDStr); err != nil {
+		return domain.User{}, domain.Wallet{}, err
+	}
+
+	wallet.UserID = user.ID
 
 	if err := tx.Commit(); err != nil {
 		return domain.User{}, domain.Wallet{}, err
