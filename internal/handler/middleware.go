@@ -16,8 +16,8 @@ func (h *Handler) AuthMiddleware(next http.Handler) http.Handler {
 		authHeader := r.Header.Get("Authorization")
 		token, ok := strings.CutPrefix(authHeader, "Bearer ")
 		if !ok || strings.TrimSpace(token) == "" {
-			_ = writeJSON(w, http.StatusUnauthorized, map[string]string {
-				"error": "missing or invalid aunthorization header",
+			_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
+				"error": "missing or invalid authorization header",
 			})
 			return
 		}
@@ -25,9 +25,10 @@ func (h *Handler) AuthMiddleware(next http.Handler) http.Handler {
 		userID, err := h.auth.VerifyAccessToken(token)
 
 		if err != nil {
-			_ = writeJSON(w, http.StatusUnauthorized, map[string]string {
+			_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
 				"error": "invalid or expired token",
 			})
+			return
 		}
 
 		ctx := context.WithValue(r.Context(), userIDKey, userID)

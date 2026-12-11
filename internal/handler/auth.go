@@ -50,10 +50,9 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	var req domain.RefreshRequest
 
 	if err := readJSON(r, &req); err != nil {
-		_ = writeJSON(w, http.StatusBadRequest, map[string]string {
-			"error": "Invalid requrest body",
+		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "invalid request body",
 		})
-
 		return
 	}
 
@@ -70,9 +69,10 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	var req domain.RefreshRequest
 
 	if err := readJSON(r, &req); err != nil {
-		_ = writeJSON(w, http.StatusBadRequest, map[string]string {
-			"error": "Invalid request body",
-		}) 
+		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "invalid request body",
+		})
+		return
 	}
 
 	if err := h.auth.Logout(r.Context(), req.RefreshToken); err != nil {
@@ -89,9 +89,10 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r.Context())
 
 	if !ok {
-		_ = writeJSON(w, http.StatusUnauthorized, map[string]string {
+		_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
 			"error": "unauthorized",
 		})
+		return
 	}
 
 	user, err := h.auth.GetProfile(r.Context(), userID)
@@ -116,13 +117,13 @@ func handleServiceError(w http.ResponseWriter, err error) {
 				"error": err.Error(),
 			})
 		
-		case errors.Is(err, domain.ErrInvalidCredentials):
-			_ = writeJSON(w, http.StatusUnauthorized, map[string]string {
+		case errors.Is(err, domain.ErrInvalidCredentials), errors.Is(err, domain.ErrInvalidToken):
+			_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
 				"error": err.Error(),
 			})
 
 		case errors.Is(err, domain.ErrNotFound):
-			_ = writeJSON(w, http.StatusUnauthorized, map[string]string {
+			_ = writeJSON(w, http.StatusNotFound, map[string]string{
 				"error": err.Error(),
 			})
 

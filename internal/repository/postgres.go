@@ -30,26 +30,16 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 
 	defer tx.Rollback()
 
-	var user domain.User
-	var userIDStr string
-
-	err = tx.QueryRowContext(ctx, `
+	user, err := scanUser(tx.QueryRowContext(ctx, `
 		INSERT INTO users (username, password)
 		VALUES ($1, $2)
 		RETURNING id, username, password, created_at, updated_at
-	`, username, passwordHash).Scan(
-		&userIDStr, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
-	)
-
+	`, username, passwordHash))
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return domain.User{}, domain.Wallet{}, domain.ErrUserAlreadyExists
 		}
-		return domain.User{}, domain.Wallet{}, err
-	}
-
-	if user.ID, err = uuid.Parse(userIDStr); err != nil {
 		return domain.User{}, domain.Wallet{}, err
 	}
 
@@ -60,7 +50,7 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 		INSERT INTO wallets (user_id)
 		VALUES ($1)
 		RETURNING id, user_id, balance, created_at, updated_at
-	`, user.ID).Scan(
+	`, user.ID.String()).Scan(
 		&walletIDStr, &walletUserIDStr, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt,
 	)
 
@@ -82,65 +72,83 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 
 }
 
-func (r *PostgresRepo) GetUserByID(ctx context.Context, userID string) (domain.User, error) {
+func scanUser(row *sql.Row) (domain.User, error) {
 	var user domain.User
+	var idStr string
 
-	err := r.db.QueryRowContext(ctx, `
+	err := row.Scan(
+		&idStr, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
+	)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	user.ID, err = uuid.Parse(idStr)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	return user, nil
+}
+
+func (r *PostgresRepo) GetUserByID(ctx context.Context, userID uuid.UUID) (domain.User, error) {
+	user, err := scanUser(r.db.QueryRowContext(ctx, `
 		SELECT id, username, password, created_at, updated_at
 		FROM users
 		WHERE id = $1
-	`, userID).Scan(
-		&user.ID, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
-	)
-
+	`, userID.String()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.User{}, domain.ErrNotFound
 	}
-	
 	return user, err
 }
 
 func (r *PostgresRepo) GetUserByUsername(ctx context.Context, username string) (domain.User, error) {
-	var user domain.User
-
-	err := r.db.QueryRowContext(ctx, `
+	user, err := scanUser(r.db.QueryRowContext(ctx, `
 		SELECT id, username, password, created_at, updated_at
-		FROM users 
+		FROM users
 		WHERE username = $1
-	`, username).Scan(
-		&user.ID, &user.Username, &user.Password, &user.CreatedAt, &user.UpdatedAt,
-	)
-
+	`, username))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.User{}, domain.ErrNotFound
 	}
-
 	return user, err
 }
 
-func (r *PostgresRepo) SaveRefreshToken(ctx context.Context, userID, tokenHash string, expiresAt time.Time) error {
+func (r *PostgresRepo) SaveRefreshToken(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO refresh_tokens (user_id, token_hash, expires_at) 
+		INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
 		VALUES ($1, $2, $3)
-	`, userID, tokenHash, expiresAt)
+	`, userID.String(), tokenHash, expiresAt)
 
 	return err
 }
 
 func (r *PostgresRepo) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (domain.RefreshToken, error) {
 	var rt domain.RefreshToken
+	var idStr, userIDStr string
 
 	err := r.db.QueryRowContext(ctx, `
 		SELECT id, user_id, token_hash, expires_at, revoked, created_at
 		FROM refresh_tokens
 		WHERE token_hash = $1
-	`, tokenHash).Scan(&rt.ID, &rt.UserID, &rt.TokenHash, &rt.ExpiresAt, &rt.Revoked, &rt.CreatedAt)
+	`, tokenHash).Scan(&idStr, &userIDStr, &rt.TokenHash, &rt.ExpiresAt, &rt.Revoked, &rt.CreatedAt)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.RefreshToken{}, domain.ErrInvalidToken
 	}
+	if err != nil {
+		return domain.RefreshToken{}, err
+	}
 
-	return rt, err
+	if rt.ID, err = uuid.Parse(idStr); err != nil {
+		return domain.RefreshToken{}, err
+	}
+	if rt.UserID, err = uuid.Parse(userIDStr); err != nil {
+		return domain.RefreshToken{}, err
+	}
+
+	return rt, nil
 }
 
 func (r *PostgresRepo) RevokeRefreshToken(ctx context.Context, tokenHash string) error {
@@ -167,7 +175,7 @@ func (r *PostgresRepo) RevokeRefreshToken(ctx context.Context, tokenHash string)
 	return nil
 }
 
-func (r *PostgresRepo) RotateRefreshToken(ctx context.Context, oldTokenHash, userID, newTokenHash string, newExpiresAt time.Time) error {
+func (r *PostgresRepo) RotateRefreshToken(ctx context.Context, oldTokenHash string, userID uuid.UUID, newTokenHash string, newExpiresAt time.Time) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 
 	if err != nil {
@@ -199,11 +207,43 @@ func (r *PostgresRepo) RotateRefreshToken(ctx context.Context, oldTokenHash, use
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
 		VALUES ($1, $2, $3)
-	`, userID, newTokenHash, newExpiresAt)
+	`, userID.String(), newTokenHash, newExpiresAt)
 
 	if err != nil {
 		return err
 	}
 
 	return tx.Commit()
+}
+
+func (r *PostgresRepo) CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error) {
+	var transaction domain.Transaction
+	var idStr, walletIDStr string
+
+	tx, err := r.db.BeginTx(ctx, nil)
+
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+
+	defer tx.Rollback()
+
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO transactions(wallet_id, type, amount, category, note) 
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, wallet_id, type, amount, category, note, created_at, updated_at
+	`, req.WalletID, req.Type, req.Amount, req.Category, req.Note).Scan(&idStr, &walletIDStr, &transaction.Type, &transaction.Amount, &transaction.Note, &transaction.CreatedAt, &transaction.UpdatedAt)
+
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+
+	transaction.ID, err = uuid.Parse(idStr)
+	transaction.WalletID, err = uuid.Parse(walletIDStr)
+
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+
+	
 }

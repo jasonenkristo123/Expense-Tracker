@@ -42,12 +42,20 @@ const (
 type Transaction struct {
 	ID        uuid.UUID          `json:"id"`
 	WalletID  uuid.UUID          `json:"wallet_id"`
-	Type      TransactionType `json:"type"`
-	Amount    decimal.Decimal `json:"amount"`
-	Category  string          `json:"category"`
-	Note      string          `json:"note,omitempty"`
-	CreatedAt time.Time       `json:"created_at"`
-	UpdatedAt time.Time       `json:"updated_at"`
+	Type      TransactionType    `json:"type"`
+	Amount    decimal.Decimal    `json:"amount"`
+	Category  string             `json:"category"`
+	Note      string             `json:"note,omitempty"`
+	CreatedAt time.Time          `json:"created_at"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+type CreateTransactionRequest struct {
+	WalletID 	uuid.UUID	`json:"wallet_id" validate:"required"`
+	Type 		TransactionType	`json:"type" validate:"required,oneof=income expense"`
+	Amount 		decimal.Decimal	`json:"amount" validate:"required"`
+	Category 	string		`json:"category" validate:"required"`
+	Note 		string		`json:"note,omitempty"`
 }
 
 type RefreshToken struct {
