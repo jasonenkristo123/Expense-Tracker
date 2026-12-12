@@ -49,7 +49,7 @@ func (r *PostgresRepo) CreateUserWithWallet(ctx context.Context, username, passw
 
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO wallets (user_id)
-		VALUES ($1)
+		VALUES ($1)	
 		RETURNING id, user_id, balance, created_at, updated_at
 	`, user.ID.String()).Scan(
 		&walletIDStr, &walletUserIDStr, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt,
@@ -300,4 +300,56 @@ func (r *PostgresRepo) CreateTransaction(ctx context.Context, userID uuid.UUID, 
 
 
 	return transaction, nil	
+}
+
+func (r *PostgresRepo) GetWalletByUserID(ctx context.Context, userID uuid.UUID) (domain.Wallet, error) {
+	var wallet domain.Wallet
+	var idWalletStr string
+
+	err := r.db.QueryRowContext(ctx, `
+		SELECT id, user_id, balance, created_at, updated
+		FROM wallets 
+		WHERE user_id = $1
+	`, userID.String()).Scan(&idWalletStr, &wallet.UserID, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt)
+
+	if err != nil {
+		return domain.Wallet{}, err
+	}
+
+	if wallet.ID, err = uuid.Parse(idWalletStr); err != nil {
+		return domain.Wallet{}, err
+	}
+
+	return wallet, nil
+}
+
+func (r *PostgresRepo) ListTransactionsByUserID(ctx context.Context, userID uuid.UUID) (domain.Transaction, error) {
+	var transactions domain.Transaction
+	var idStr, walletIDStr string
+
+	err := r.db.QueryRowContext(ctx, `
+		select id, wallet_id, type, amount, category, note, created_at, updated_at
+		from transactions
+		where wallet_id = (
+			select id from wallets
+			where user_id = $1
+		)
+		order by created_at desc
+	`, userID.String()).Scan(&idStr, &walletIDStr, &transactions.Type, &transactions.Amount, &transactions.Category, &transactions.Note, &transactions.CreatedAt, &transactions.UpdatedAt)
+
+	if err != nil {
+		return domain.Transaction{}, domain.ErrNotFound
+	}
+
+	if transactions.ID, err = uuid.Parse(idStr); err != nil {
+		return domain.Transaction{}, err
+	}
+
+	transactions.WalletID, err = uuid.Parse(walletIDStr)
+
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+
+	return transactions, nil
 }
