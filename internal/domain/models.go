@@ -13,7 +13,9 @@ var (
 	ErrInvalidCredentials = errors.New("invalid username or password")
 	ErrInvalidToken       = errors.New("invalid or expired token")
 	ErrNotFound       = errors.New("resource not found")
-	ErrInvalidInput       = errors.New("invalid	 input")
+	ErrInvalidInput       = errors.New("invalid input")
+	ErrInsufficientBalance = errors.New("insufficient balance")
+ErrTransactionType = errors.New("invalid transaction type")
 )
 
 type User struct {
@@ -51,10 +53,9 @@ type Transaction struct {
 }
 
 type CreateTransactionRequest struct {
-	WalletID 	uuid.UUID	`json:"wallet_id" validate:"required"`
-	Type 		TransactionType	`json:"type" validate:"required,oneof=income expense"`
-	Amount 		decimal.Decimal	`json:"amount" validate:"required"`
-	Category 	string		`json:"category" validate:"required"`
+	Type 		TransactionType	`json:"type"`
+	Amount 		decimal.Decimal	`json:"amount"`
+	Category 	string		`json:"category"`
 	Note 		string		`json:"note,omitempty"`
 }
 

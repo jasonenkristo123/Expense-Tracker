@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/shopspring/decimal"
 )
 
 type PostgresRepo struct {
@@ -216,9 +217,7 @@ func (r *PostgresRepo) RotateRefreshToken(ctx context.Context, oldTokenHash stri
 	return tx.Commit()
 }
 
-func (r *PostgresRepo) CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error) {
-	var transaction domain.Transaction
-	var idStr, walletIDStr string
+func (r *PostgresRepo) CreateTransaction(ctx context.Context, userID uuid.UUID, req domain.CreateTransactionRequest) (domain.Transaction, error) {
 
 	tx, err := r.db.BeginTx(ctx, nil)
 
@@ -228,22 +227,77 @@ func (r *PostgresRepo) CreateTransaction(ctx context.Context, req domain.CreateT
 
 	defer tx.Rollback()
 
+	var walletIDStr string
+	var currentBalance decimal.Decimal
+
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO transactions(wallet_id, type, amount, category, note) 
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id, wallet_id, type, amount, category, note, created_at, updated_at
-	`, req.WalletID, req.Type, req.Amount, req.Category, req.Note).Scan(&idStr, &walletIDStr, &transaction.Type, &transaction.Amount, &transaction.Note, &transaction.CreatedAt, &transaction.UpdatedAt)
+		SELECT id, balance
+		FROM wallets
+		WHERE user_id = $1
+		FOR UPDATE
+	`, userID.String()).Scan(&walletIDStr, &currentBalance)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Transaction{}, domain.ErrNotFound
+	}
 
 	if err != nil {
 		return domain.Transaction{}, err
 	}
 
-	transaction.ID, err = uuid.Parse(idStr)
-	transaction.WalletID, err = uuid.Parse(walletIDStr)
+	walletID, err := uuid.Parse(walletIDStr)
 
 	if err != nil {
 		return domain.Transaction{}, err
 	}
 
-	
+	var newBalance decimal.Decimal
+	switch req.Type {
+	case domain.TransactionIncome:
+		newBalance = currentBalance.Add(req.Amount)
+	case domain.TransactionExpense: 
+		if currentBalance.LessThan(req.Amount) {
+			return domain.Transaction{}, domain.ErrInsufficientBalance
+		}
+
+		newBalance = currentBalance.Sub(req.Amount)
+	default:
+		return domain.Transaction{}, domain.ErrTransactionType
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		UPDATE wallets
+		SET balance = $1, updated_at = NOW()
+		WHERE id = $2
+	`, newBalance, walletID.String())
+
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+
+	var transaction domain.Transaction
+	var idStr, txWalletIdStr string
+
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO transactions (wallet_id, type, amount, category, note)
+		VALUES($1, $2, $3, $4, NULLIF($5, ''))
+		RETURNING id, wallet_id, type, amount, category, COALESCE(note, ''), created_at, updated_at
+	`, walletID.String(), string(req.Type), req.Amount, req.Category, req.Note).Scan(&idStr, &txWalletIdStr, &transaction.Type, &transaction.Amount, &transaction.Category, &transaction.Note, &transaction.CreatedAt, &transaction.UpdatedAt)
+
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+
+	if transaction.ID, err = uuid.Parse(idStr); err != nil {
+		return domain.Transaction{}, err
+	}
+
+	transaction.WalletID = walletID
+
+	if err := tx.Commit(); err != nil {
+		return domain.Transaction{}, err
+	}
+
+
+	return transaction, nil	
 }
