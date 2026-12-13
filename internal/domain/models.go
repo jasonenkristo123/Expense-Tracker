@@ -53,10 +53,10 @@ type Transaction struct {
 }
 
 type CreateTransactionRequest struct {
-	Type     TransactionType `json:"type"`
-	Amount   decimal.Decimal `json:"amount"`
-	Category string          `json:"category"`
-	Note     string          `json:"note,omitempty"`
+	Type        TransactionType `json:"type"`
+	Amount      decimal.Decimal `json:"amount"`
+	Category    string          `json:"category"`
+	Note        string          `json:"note,omitempty"`
 }
 
 type RefreshToken struct {
@@ -87,3 +87,4 @@ type AuthResponse struct {
 	Wallet *Wallet   `json:"wallet,omitempty"`
 	Tokens TokenPair `json:"tokens"`
 }
+
