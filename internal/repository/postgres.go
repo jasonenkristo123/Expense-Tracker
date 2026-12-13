@@ -255,7 +255,7 @@ func (r *PostgresRepo) CreateTransaction(ctx context.Context, userID uuid.UUID, 
 	switch req.Type {
 	case domain.TransactionIncome:
 		newBalance = currentBalance.Add(req.Amount)
-	case domain.TransactionExpense: 
+	case domain.TransactionExpense:
 		if currentBalance.LessThan(req.Amount) {
 			return domain.Transaction{}, domain.ErrInsufficientBalance
 		}
@@ -298,19 +298,22 @@ func (r *PostgresRepo) CreateTransaction(ctx context.Context, userID uuid.UUID, 
 		return domain.Transaction{}, err
 	}
 
-
-	return transaction, nil	
+	return transaction, nil
 }
 
 func (r *PostgresRepo) GetWalletByUserID(ctx context.Context, userID uuid.UUID) (domain.Wallet, error) {
 	var wallet domain.Wallet
-	var idWalletStr string
+	var idWalletStr, userIDStr string
 
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, user_id, balance, created_at, updated
+		SELECT id, user_id, balance, created_at, updated_at
 		FROM wallets 
 		WHERE user_id = $1
-	`, userID.String()).Scan(&idWalletStr, &wallet.UserID, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt)
+	`, userID.String()).Scan(&idWalletStr, &userIDStr, &wallet.Balance, &wallet.CreatedAt, &wallet.UpdatedAt)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Wallet{}, domain.ErrNotFound
+	}
 
 	if err != nil {
 		return domain.Wallet{}, err
@@ -320,35 +323,52 @@ func (r *PostgresRepo) GetWalletByUserID(ctx context.Context, userID uuid.UUID) 
 		return domain.Wallet{}, err
 	}
 
+	if wallet.UserID, err = uuid.Parse(userIDStr); err != nil {
+		return domain.Wallet{}, err
+	}
+
 	return wallet, nil
 }
 
-func (r *PostgresRepo) ListTransactionsByUserID(ctx context.Context, userID uuid.UUID) (domain.Transaction, error) {
-	var transactions domain.Transaction
-	var idStr, walletIDStr string
-
-	err := r.db.QueryRowContext(ctx, `
-		select id, wallet_id, type, amount, category, note, created_at, updated_at
-		from transactions
-		where wallet_id = (
-			select id from wallets
-			where user_id = $1
+func (r *PostgresRepo) ListTransactionsByUserID(ctx context.Context, userID uuid.UUID) ([]domain.Transaction, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, wallet_id, type, amount, category, COALESCE(note, ''), created_at, updated_at
+		FROM transactions
+		WHERE wallet_id = (
+			SELECT id FROM wallets WHERE user_id = $1
 		)
-		order by created_at desc
-	`, userID.String()).Scan(&idStr, &walletIDStr, &transactions.Type, &transactions.Amount, &transactions.Category, &transactions.Note, &transactions.CreatedAt, &transactions.UpdatedAt)
+		ORDER BY created_at DESC
+	`, userID.String())
 
 	if err != nil {
-		return domain.Transaction{}, domain.ErrNotFound
+		return nil, err
 	}
 
-	if transactions.ID, err = uuid.Parse(idStr); err != nil {
-		return domain.Transaction{}, err
+	transactions := make([]domain.Transaction, 0)
+
+	for rows.Next() {
+		var t domain.Transaction
+		var idStr, walletIDStr string
+
+		err := rows.Scan(
+			&idStr, &walletIDStr, &t.Type, &t.Amount, &t.Category, &t.Note, &t.CreatedAt, &t.UpdatedAt,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if t.ID, err = uuid.Parse(idStr); err != nil {
+			return nil, err
+		}
+
+		if t.WalletID, err = uuid.Parse(walletIDStr); err != nil {
+			return nil, err	
+		}
 	}
 
-	transactions.WalletID, err = uuid.Parse(walletIDStr)
-
-	if err != nil {
-		return domain.Transaction{}, err
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return transactions, nil

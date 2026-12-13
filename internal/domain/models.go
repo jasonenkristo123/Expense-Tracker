@@ -9,17 +9,17 @@ import (
 )
 
 var (
-	ErrUserAlreadyExists  = errors.New("username already exists")
-	ErrInvalidCredentials = errors.New("invalid username or password")
-	ErrInvalidToken       = errors.New("invalid or expired token")
-	ErrNotFound       = errors.New("resource not found")
-	ErrInvalidInput       = errors.New("invalid input")
+	ErrUserAlreadyExists   = errors.New("username already exists")
+	ErrInvalidCredentials  = errors.New("invalid username or password")
+	ErrInvalidToken        = errors.New("invalid or expired token")
+	ErrNotFound            = errors.New("resource not found")
+	ErrInvalidInput        = errors.New("invalid input")
 	ErrInsufficientBalance = errors.New("insufficient balance")
-ErrTransactionType = errors.New("invalid transaction type")
+	ErrTransactionType     = errors.New("invalid transaction type")
 )
 
 type User struct {
-	ID        uuid.UUID    `json:"id"`
+	ID        uuid.UUID `json:"id"`
 	Username  string    `json:"username"`
 	Password  string    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
@@ -27,8 +27,8 @@ type User struct {
 }
 
 type Wallet struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
+	ID        uuid.UUID       `json:"id"`
+	UserID    uuid.UUID       `json:"user_id"`
 	Balance   decimal.Decimal `json:"balance"`
 	CreatedAt time.Time       `json:"created_at"`
 	UpdatedAt time.Time       `json:"updated_at"`
@@ -42,21 +42,21 @@ const (
 )
 
 type Transaction struct {
-	ID        uuid.UUID          `json:"id"`
-	WalletID  uuid.UUID          `json:"wallet_id"`
-	Type      TransactionType    `json:"type"`
-	Amount    decimal.Decimal    `json:"amount"`
-	Category  string             `json:"category"`
-	Note      string             `json:"note,omitempty"`
-	CreatedAt time.Time          `json:"created_at"`
-	UpdatedAt time.Time          `json:"updated_at"`
+	ID        uuid.UUID       `json:"id"`
+	WalletID  uuid.UUID       `json:"wallet_id"`
+	Type      TransactionType `json:"type"`
+	Amount    decimal.Decimal `json:"amount"`
+	Category  string          `json:"category"`
+	Note      string          `json:"note,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
 }
 
 type CreateTransactionRequest struct {
-	Type 		TransactionType	`json:"type"`
-	Amount 		decimal.Decimal	`json:"amount"`
-	Category 	string		`json:"category"`
-	Note 		string		`json:"note,omitempty"`
+	Type     TransactionType `json:"type"`
+	Amount   decimal.Decimal `json:"amount"`
+	Category string          `json:"category"`
+	Note     string          `json:"note,omitempty"`
 }
 
 type RefreshToken struct {
