@@ -11,7 +11,7 @@ import (
 
 
 type TrackerRepos interface {
-	CreateTransaction(ctx context.Context, userID uuid.UUID, req domain.CreateTransactionRequest) (domain.Transaction, error)
+	CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error)
 	GetWalletByUserID(ctx context.Context, userID uuid.UUID) (domain.Wallet, error)
 	ListTransactionsByUserID(ctx context.Context, userID uuid.UUID) ([]domain.Transaction, error)
 
@@ -21,14 +21,14 @@ type TrackerService struct {
 	repo TrackerRepos
 }
 
-func newTrackerService(repo TrackerRepos) *TrackerService {
+func NewTrackerService(repo TrackerRepos) *TrackerService {
 	return &TrackerService{
 		repo: repo,
 	}
 }
 
-func (s *TrackerService) CreateTransaction(ctx context.Context, userID uuid.UUID, req domain.CreateTransactionRequest) (domain.Transaction, error) {
-	userid := strings.TrimSpace(userID.String())
+func (s *TrackerService) CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error) {
+	userid := strings.TrimSpace(req.UserID.String())
 	category := strings.TrimSpace(req.Category)
 	note := strings.TrimSpace(req.Note)
 
@@ -57,7 +57,6 @@ func (s *TrackerService) CreateTransaction(ctx context.Context, userID uuid.UUID
 
 	transaction, err := s.repo.CreateTransaction(
 		ctx, 
-		userID,
 		request,
 	)
 

@@ -47,15 +47,17 @@ func main() {
 
 	repo := repository.NewPostgresRepo(db)
 	authSvc := service.NewAuthService(repo, jwtSecret)
-	h := handler.NewHandler(db, authSvc)
+	healthHandler := handler.NewHealthHandler(db)
+	authHandler := handler.NewAuthHandler(authSvc)
+	
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", h.Health)
-	mux.HandleFunc("POST /auth/register", h.Register)
-	mux.HandleFunc("POST /auth/login", h.Login)
-	mux.HandleFunc("POST /auth/refresh", h.Refresh)
-	mux.HandleFunc("POST /auth/logout", h.Logout)
-	mux.Handle("GET /me", h.AuthMiddleware(http.HandlerFunc(h.Me)))
+	mux.HandleFunc("GET /health", healthHandler.Health)
+	mux.HandleFunc("POST /auth/register", authHandler.Register)
+	mux.HandleFunc("POST /auth/login", authHandler.Login)
+	mux.HandleFunc("POST /auth/refresh", authHandler.Refresh)
+	mux.HandleFunc("POST /auth/logout", authHandler.Logout)
+	mux.Handle("GET /me", authHandler.AuthMiddleware(http.HandlerFunc(authHandler.Me)))
 
 	log.Println("Server listening on :8080")
 

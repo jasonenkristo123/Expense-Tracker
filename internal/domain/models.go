@@ -53,6 +53,7 @@ type Transaction struct {
 }
 
 type CreateTransactionRequest struct {
+	UserID		uuid.UUID		`json:"userId"`
 	Type        TransactionType `json:"type"`
 	Amount      decimal.Decimal `json:"amount"`
 	Category    string          `json:"category"`
@@ -87,4 +88,9 @@ type AuthResponse struct {
 	Wallet *Wallet   `json:"wallet,omitempty"`
 	Tokens TokenPair `json:"tokens"`
 }
+
+type RequestUserID struct {
+	UserID uuid.UUID `json:"userId"`
+}
+
 

@@ -217,7 +217,7 @@ func (r *PostgresRepo) RotateRefreshToken(ctx context.Context, oldTokenHash stri
 	return tx.Commit()
 }
 
-func (r *PostgresRepo) CreateTransaction(ctx context.Context, userID uuid.UUID, req domain.CreateTransactionRequest) (domain.Transaction, error) {
+func (r *PostgresRepo) CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error) {
 
 	tx, err := r.db.BeginTx(ctx, nil)
 
@@ -235,7 +235,7 @@ func (r *PostgresRepo) CreateTransaction(ctx context.Context, userID uuid.UUID, 
 		FROM wallets
 		WHERE user_id = $1
 		FOR UPDATE
-	`, userID.String()).Scan(&walletIDStr, &currentBalance)
+	`, req.UserID.String()).Scan(&walletIDStr, &currentBalance)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Transaction{}, domain.ErrNotFound

@@ -1,13 +1,22 @@
 package handler
 
 import (
-	"errors"
 	"gofund/internal/domain"
-	"log"
+	"gofund/internal/service"
 	"net/http"
 )
 
-func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+type AuthHandler struct {
+	auth *service.AuthService
+}
+
+func NewAuthHandler(auth *service.AuthService) *AuthHandler {
+	return &AuthHandler{
+		auth: auth,
+	}
+}
+
+func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req domain.AuthRequest
 	if err := readJSON(r, &req); err != nil {
 		_ = writeJSON(w, http.StatusBadRequest, map[string]string {
@@ -25,7 +34,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	_ = writeJSON(w, http.StatusCreated, res)
 }
 
-func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req domain.AuthRequest
 
 	if err := readJSON(r, &req); err != nil {
@@ -46,7 +55,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	_ = writeJSON(w, http.StatusOK, res)
 }
 
-func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
+func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	var req domain.RefreshRequest
 
 	if err := readJSON(r, &req); err != nil {
@@ -65,7 +74,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	_ = writeJSON(w, http.StatusOK, res)
 }
 
-func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	var req domain.RefreshRequest
 
 	if err := readJSON(r, &req); err != nil {
@@ -85,7 +94,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
+func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	userID, ok := userIDFromContext(r.Context())
 
 	if !ok {
@@ -103,33 +112,4 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = writeJSON(w, http.StatusOK, user)
-}
-
-func handleServiceError(w http.ResponseWriter, err error) {
-	switch {
-		case errors.Is(err, domain.ErrInvalidInput):
-			_ = writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": err.Error(),
-			})
-
-		case errors.Is(err, domain.ErrUserAlreadyExists):
-			_ = writeJSON(w, http.StatusConflict, map[string]string {
-				"error": err.Error(),
-			})
-		
-		case errors.Is(err, domain.ErrInvalidCredentials), errors.Is(err, domain.ErrInvalidToken):
-			_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error": err.Error(),
-			})
-
-		case errors.Is(err, domain.ErrNotFound):
-			_ = writeJSON(w, http.StatusNotFound, map[string]string{
-				"error": err.Error(),
-			})
-
-		default:
-			log.Printf("internal error: %v", err)
-			_ = writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
-		
-	}
 }
