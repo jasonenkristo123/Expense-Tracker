@@ -11,10 +11,9 @@ import (
 
 
 type TrackerRepos interface {
-	CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error)
+	CreateTransaction(ctx context.Context, userID uuid.UUID, req domain.CreateTransactionRequest) (domain.Transaction, error)
 	GetWalletByUserID(ctx context.Context, userID uuid.UUID) (domain.Wallet, error)
 	ListTransactionsByUserID(ctx context.Context, userID uuid.UUID) ([]domain.Transaction, error)
-
 }
 
 type TrackerService struct {
@@ -27,17 +26,16 @@ func NewTrackerService(repo TrackerRepos) *TrackerService {
 	}
 }
 
-func (s *TrackerService) CreateTransaction(ctx context.Context, req domain.CreateTransactionRequest) (domain.Transaction, error) {
-	userid := strings.TrimSpace(req.UserID.String())
+func (s *TrackerService) CreateTransaction(ctx context.Context, userID uuid.UUID, req domain.CreateTransactionRequest) (domain.Transaction, error) {
 	category := strings.TrimSpace(req.Category)
 	note := strings.TrimSpace(req.Note)
 
-	if userid == "" {
+	if userID == uuid.Nil() {
 		return domain.Transaction{}, fmt.Errorf("%w: user id is required", domain.ErrInvalidInput)
 	}
 
 	if !req.Amount.IsPositive() {
-		return domain.Transaction{}, fmt.Errorf("%w: amount should be greated than 0", domain.ErrInvalidInput)
+		return domain.Transaction{}, fmt.Errorf("%w: amount must be greater than 0", domain.ErrInvalidInput)
 	}
 
 	if category == "" {
@@ -45,53 +43,45 @@ func (s *TrackerService) CreateTransaction(ctx context.Context, req domain.Creat
 	}
 
 	if !validator.IsTransactionTypeValid(string(req.Type)) {
-		return domain.Transaction{}, fmt.Errorf("%w: type is not valid", domain.ErrInvalidInput)
+		return domain.Transaction{}, fmt.Errorf("%w: type must be income or expense", domain.ErrTransactionType)
 	}
 
 	request := domain.CreateTransactionRequest{
-		Type: req.Type,
-		Amount: req.Amount,
+		Type:     req.Type,
+		Amount:   req.Amount,
 		Category: category,
-		Note: note,
+		Note:     note,
 	}
 
-	transaction, err := s.repo.CreateTransaction(
-		ctx, 
-		request,
-	)
-
+	transaction, err := s.repo.CreateTransaction(ctx, userID, request)
 	if err != nil {
-		return domain.Transaction{}, fmt.Errorf("%w: failed to create transaction", err)
+		return domain.Transaction{}, err
 	}
 
 	return transaction, nil
 }
 
 func (s *TrackerService) GetWalletByUserID(ctx context.Context, userID uuid.UUID) (domain.Wallet, error) {
-	userid := strings.TrimSpace(userID.String())
-
-	if userid == "" {
+	if userID == uuid.Nil() {
 		return domain.Wallet{}, fmt.Errorf("%w: user id is required", domain.ErrInvalidInput)
 	}
 
 	wallet, err := s.repo.GetWalletByUserID(ctx, userID)
 	if err != nil {
-		return domain.Wallet{}, fmt.Errorf("%w: failed to get wallet", err)
+		return domain.Wallet{}, err
 	}
 
 	return wallet, nil
 }
 
 func (s *TrackerService) ListTransactionsByUserID(ctx context.Context, userID uuid.UUID) ([]domain.Transaction, error) {
-	userid := strings.TrimSpace(userID.String())
-
-	if userid == "" {
+	if userID == uuid.Nil() {
 		return nil, fmt.Errorf("%w: user id is required", domain.ErrInvalidInput)
 	}
 
 	transactions, err := s.repo.ListTransactionsByUserID(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: failed to list transactions", err)
+		return nil, err
 	}
 
 	return transactions, nil

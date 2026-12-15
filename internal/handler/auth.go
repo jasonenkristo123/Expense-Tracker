@@ -18,8 +18,8 @@ func NewAuthHandler(auth *service.AuthService) *AuthHandler {
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req domain.AuthRequest
-	if err := readJSON(r, &req); err != nil {
-		_ = writeJSON(w, http.StatusBadRequest, map[string]string {
+	if err := readJSON(w, r, &req); err != nil {
+		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "invalid request body",
 		})
 		return
@@ -37,8 +37,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req domain.AuthRequest
 
-	if err := readJSON(r, &req); err != nil {
-		_ = writeJSON(w, http.StatusBadRequest, map[string]string {
+	if err := readJSON(w, r, &req); err != nil {
+		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "invalid request body",
 		})
 
@@ -58,7 +58,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	var req domain.RefreshRequest
 
-	if err := readJSON(r, &req); err != nil {
+	if err := readJSON(w, r, &req); err != nil {
 		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "invalid request body",
 		})
@@ -77,7 +77,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	var req domain.RefreshRequest
 
-	if err := readJSON(r, &req); err != nil {
+	if err := readJSON(w, r, &req); err != nil {
 		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "invalid request body",
 		})
@@ -86,10 +86,10 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.auth.Logout(r.Context(), req.RefreshToken); err != nil {
 		handleServiceError(w, err)
-		return 
+		return
 	}
 
-	_ = writeJSON(w, http.StatusOK, map[string]string {
+	_ = writeJSON(w, http.StatusOK, map[string]string{
 		"message": "logged out",
 	})
 }

@@ -17,17 +17,23 @@ func NewTrackerHandler(tracker *service.TrackerService) *TrackerHandler {
 }
 
 func (h *TrackerHandler) CreateTransaction(w http.ResponseWriter, r *http.Request) {
-	var req domain.CreateTransactionRequest
-
-	if err := readJSON(r, &req); err != nil {
-		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": err.Error(),
+	userID, ok := userIDFromContext(r.Context())
+	if !ok {
+		_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "unauthorized",
 		})
 		return
 	}
 
-	res, err := h.tracker.CreateTransaction(r.Context(), req)
+	var req domain.CreateTransactionRequest
+	if err := readJSON(w, r, &req); err != nil {
+		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "invalid request body",
+		})
+		return
+	}
 
+	res, err := h.tracker.CreateTransaction(r.Context(), userID, req)
 	if err != nil {
 		handleServiceError(w, err)
 		return
@@ -37,33 +43,33 @@ func (h *TrackerHandler) CreateTransaction(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *TrackerHandler) GetWalletByUserID(w http.ResponseWriter, r *http.Request) {
-	var req domain.RequestUserID
-
-	if err := readJSON(r, &req); err != nil {
-		_= writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": err.Error(),
+	userID, ok := userIDFromContext(r.Context())
+	if !ok {
+		_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "unauthorized",
 		})
+		return
 	}
 
-	res, err := h.tracker.GetWalletByUserID(r.Context(), req.UserID)
-
+	res, err := h.tracker.GetWalletByUserID(r.Context(), userID)
 	if err != nil {
 		handleServiceError(w, err)
+		return
 	}
 
 	_ = writeJSON(w, http.StatusOK, res)
 }
 
 func (h *TrackerHandler) ListTransactionsByUserID(w http.ResponseWriter, r *http.Request) {
-	var req domain.RequestUserID
-
-	if err := readJSON(r, &req); err != nil {
-		_ = writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": err.Error(),
+	userID, ok := userIDFromContext(r.Context())
+	if !ok {
+		_ = writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error": "unauthorized",
 		})
+		return
 	}
 
-	res, err := h.tracker.ListTransactionsByUserID(r.Context(), req.UserID)
+	res, err := h.tracker.ListTransactionsByUserID(r.Context(), userID)
 	if err != nil {
 		handleServiceError(w, err)
 		return

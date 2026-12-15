@@ -10,7 +10,9 @@ import (
 
 func handleServiceError(w http.ResponseWriter, err error) {
 	switch {
-		case errors.Is(err, domain.ErrInvalidInput):
+		case errors.Is(err, domain.ErrInvalidInput),
+			errors.Is(err, domain.ErrTransactionType),
+			errors.Is(err, domain.ErrInsufficientBalance):
 			_ = writeJSON(w, http.StatusBadRequest, map[string]string{
 				"error": err.Error(),
 			})

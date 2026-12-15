@@ -49,7 +49,8 @@ func main() {
 	authSvc := service.NewAuthService(repo, jwtSecret)
 	healthHandler := handler.NewHealthHandler(db)
 	authHandler := handler.NewAuthHandler(authSvc)
-	
+	trackerService := service.NewTrackerService(repo)
+	trackerHandler := handler.NewTrackerHandler(trackerService)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler.Health)
@@ -58,6 +59,9 @@ func main() {
 	mux.HandleFunc("POST /auth/refresh", authHandler.Refresh)
 	mux.HandleFunc("POST /auth/logout", authHandler.Logout)
 	mux.Handle("GET /me", authHandler.AuthMiddleware(http.HandlerFunc(authHandler.Me)))
+	mux.Handle("POST /transactions", authHandler.AuthMiddleware(http.HandlerFunc(trackerHandler.CreateTransaction)))
+	mux.Handle("GET /transactions", authHandler.AuthMiddleware(http.HandlerFunc(trackerHandler.ListTransactionsByUserID)))
+	mux.Handle("GET /wallet", authHandler.AuthMiddleware(http.HandlerFunc(trackerHandler.GetWalletByUserID)))
 
 	log.Println("Server listening on :8080")
 
