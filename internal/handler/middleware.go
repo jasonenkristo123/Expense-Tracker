@@ -2,14 +2,82 @@ package handler
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 	"uuid"
+
 )
 
 type contextKey string
+type visitor struct {
+	count int
+	resetAt time.Time
+}
+
+type RateLimiter struct {
+	mu sync.Mutex
+	visitors map[string]*visitor
+	limit int
+	window time.Duration
+}
 
 const userIDKey contextKey = "userID"
+
+func NewRateLimiter(limit int, window time.Duration) *RateLimiter {
+	return &RateLimiter{
+		visitors: make(map[string]*visitor),
+		limit: limit,
+		window: window,
+	}
+}
+
+func (rl *RateLimiter) Allow(ip string) bool {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	now := time.Now()
+	v, exists := rl.visitors[ip]
+
+	if !exists || now.After(v.resetAt) {
+		rl.visitors[ip] = &visitor{
+			count: 1,
+			resetAt: now.Add(rl.window),
+		}
+		return true
+	}
+
+	if v.count >= rl.limit {
+		return false
+	}
+
+	v.count++
+
+	return true
+}
+
+func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
+		}
+
+		if !rl.Allow(ip) {
+			w.Header().Set("Retry-After", strconv.Itoa(int(rl.window.Seconds())))
+
+			_ = writeJSON(w, http.StatusTooManyRequests, map[string]string{
+				"error": "too many requests, please try again later",
+			})
+			return
+		}
+		
+		next.ServeHTTP(w, r)
+	})
+}
 
 func (h *AuthHandler) AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,3 +139,5 @@ func CORSMiddleware(allowedOrigin string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+
