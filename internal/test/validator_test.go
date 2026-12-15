@@ -1,6 +1,9 @@
-package validator
+package test
 
-import "testing"
+import (
+	"gofund/internal/validator"
+	"testing"
+)
 
 func TestIsTransactionTypeValid(t *testing.T) {
 	tests := []struct {
@@ -17,7 +20,7 @@ func TestIsTransactionTypeValid(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := IsTransactionTypeValid(tt.input)
+			got := validator.IsTransactionTypeValid(tt.input)
 			if got != tt.want {
 				t.Errorf("IsTransactionTypeValid(%q) = %v, want %v", tt.input, got, tt.want)
 			}
